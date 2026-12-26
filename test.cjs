@@ -1,16 +1,25 @@
 const fs=require('node:fs')
 const vm=require('node:vm')
 const assert=require('node:assert/strict')
-const code=['city.js','network.js','sim.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')
+const code=['city.js','network.js','depot.js','sim.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')
 vm.runInNewContext(code+`
 assert.equal(population.reduce((a,b)=>a+b),85000)
 for(const n of nodes.filter(n=>n.edges.length))assert.equal(path(0,n.id,0).at(-1),n.id)
 assert.equal(roads.filter(({a,b})=>(a.x-river(a.z))*(b.x-river(b.z))<0).length,2)
 assert.deepEqual(path(rail.at(-1),rail[0],1),rail.slice().reverse())
 let state=campaign()
+setupCompany()
 const p=plan(0,[grid[[-1,4,11]].id,grid[[1,4,11]].id])
 start(p,4,2)
-assert.equal(state.money,34380000)
+assert.equal(state.lines.length,0)
+assert.ok(construct(0,false))
+assert.ok(!construct(0,true))
+purchase(1)
+assert.ok(!readyBus())
+employ()
+start(p,4,2)
+assert.equal(state.money,31378000)
+assert.equal(state.lines[0].fleet[0].trip[0],lots[0].gate)
 demand=()=>800
 function run(minutes){
  for(let t=0;t<minutes*50;t++)tick(.02)
@@ -26,12 +35,22 @@ const snapshot=JSON.stringify(state)
 run(60)
 const baseline=state
 state=JSON.parse(snapshot)
-for(let i=0;i<10;i++)buy(state.lines[0])
+state.company.room=true
+for(let i=0;i<10;i++){purchase(1);employ();buy(state.lines[0])}
 const after=run(60)
 assert.ok(after<queue)
 assert.ok(state.revenue>baseline.revenue&&state.expense>baseline.expense)
 const reinforced=state.served
+const bus=state.lines[0].fleet[0]
+bus.recall=true
+run(60)
+assert.ok(state.company.parked.includes(bus))
+assert.ok(bus.fuel<100&&bus.health<100)
+serviceBus(bus,'fuel');serviceBus(bus,'health')
+assert.equal(bus.health+bus.fuel,200)
+assert.ok(construct(1,true))
 state=campaign()
+setupCompany()
 for(let i=0;i<16;i++)growCity()
 assert.equal(built.join(), '4,4')
 for(const n of nodes.filter(n=>n.stage))assert.equal(path(0,n.id,0).at(-1),n.id)

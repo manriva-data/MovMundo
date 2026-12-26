@@ -97,6 +97,8 @@ for(let i=0;i<11500;i++){
 }
 const places=[]
 for(const [a,b,c,d] of blocks){
+ const reserve=lots.some(l=>l.id===c.id)
+ const sizes=batches.map(b=>b.length),placeCount=places.length
  const area=c.area,park=rand()<(area===7?.37:.075)
  const n=area===6?2:area===3?4:3
  const at=(u,v)=>mix(mix(a,b,u),mix(d,c,u),v)
@@ -130,6 +132,9 @@ for(const [a,b,c,d] of blocks){
    shape(x,y+h+4,z,.2,6,.2,angle,0xb45c52)
   }
   if(area===6&&rand()<.3)shape(x+2,y+7,z,2,12,2,0,0xab6045)
+ }
+ if(reserve){
+  batches.forEach((b,i)=>b.length=sizes[i]);places.length=placeCount
  }
 }
 buildRegion()

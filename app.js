@@ -2,6 +2,8 @@ const $=id=>document.getElementById(id),cash=n=>'$ '+Math.round(n).toLocaleStrin
 let state=campaign(),paused=false,mode=-1,ids=[],draft,selected=-1,timer
 try{const old=JSON.parse(localStorage.getItem('mov1'));if(old?.version===1)state=old}catch{}
 expand()
+setupCompany()
+scene.add(lotGroup)
 function toast(s){$('tip').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('tip').textContent='',2800)}
 function save(show=false){
  try{localStorage.setItem('mov1',JSON.stringify(state));if(show)toast('Partida salva neste navegador')}
@@ -19,10 +21,11 @@ const icons=[
 ].map((s,i)=>'<svg viewBox="0 0 64 44">'+s+(i<2?'<g stroke="#182832" stroke-width="4" fill="white"><circle cx="15" cy="30" r="4"/><circle cx="47" cy="30" r="4"/></g>':'')+'</svg>')
 icons.push(icons[1].replace('#e65146','#3486ff'),icons[0].replace('#ffba48','#df6550').replace('<path','<path d="M18 7L28 1L40 7" fill="none" stroke="white"/><path'),'<svg viewBox="0 0 64 44"><path fill="#34cabb" d="M2 23H62L51 35H13Z"/><path fill="white" d="M13 21L19 9H45L52 21Z"/><path stroke="#163648" stroke-width="6" d="M21 16H44"/><path stroke="white" stroke-width="2" d="M4 40H60"/></svg>')
 icons.push('<svg viewBox="0 0 64 44"><path stroke="currentColor" fill="none" stroke-width="4" d="M6 12H54L45 3M58 31H10L19 40"/><circle cx="12" cy="12" r="6" fill="#62e5c5"/><circle cx="52" cy="31" r="6" fill="#ffba48"/></svg>')
-for(const i of [2,0,1,5,3,4]){
+icons.push('<svg viewBox="0 0 64 44"><path fill="#ffbf50" d="M4 15L32 2L60 15V41H4Z"/><path fill="#143340" d="M13 19H51V41H13Z"/><path stroke="white" stroke-width="3" d="M16 24H48M16 30H48M16 36H48"/></svg>')
+for(const i of [2,6,0,1,5,3,4]){
  const b=document.createElement('button')
- b.innerHTML=icons[i===5?8:i]+['Ônibus','Trem','Explorar','Linhas','Demanda','Conexões'][i]
- b.onclick=()=>choose(i===2||i===mode?-1:i)
+ b.innerHTML=icons[i===6?9:i===5?8:i]+['Ônibus','Trem','Explorar','Linhas','Demanda','Conexões','Garagem'][i]
+ b.onclick=()=>i===6?office():choose(i===2||i===mode?-1:i)
  $('tools').append(b)
 }
 const canvas=renderer.domElement
@@ -83,8 +86,12 @@ function panel(title,body){
 }
 function choose(i){
  mode=i;ids=[];draft=null;selected=-1;$('info').innerHTML=''
- Array.from($('tools').children).forEach((b,k)=>b.classList.toggle('active',[-1,0,1,5,3,4][k]===i))
- if(i===0||i===1){
+ Array.from($('tools').children).forEach((b,k)=>b.classList.toggle('active',[-1,6,0,1,5,3,4][k]===i))
+ if(i===6)buildMenu(state.company.lot!==null)
+ else if(i===0&&!readyBus()){
+  mode=-1
+  panel('Operação de ônibus','<p>É preciso ter um ônibus pronto e um motorista livre.</p><button class="go" onclick="office()">Abrir garagem</button>')
+ }else if(i===0||i===1){
   panel(models[i].name,icons[i]+'<p>'+(i?'Clique nos pontos da ferrovia elevada.':'Clique nos cruzamentos para definir as paradas.')+' Selecione pelo menos duas.</p><label>Tarifa ($)<input id="fare" type="number" min="1" max="30" value="4"></label><label>Pausa final (min)<input id="interval" type="number" min="1" max="60" value="2"></label><div id="quote"></div>')
   preview()
  }else if(i===5){
@@ -119,17 +126,19 @@ function activate(){
 }
 function preview(){
  draft=ids.length?plan(mode,ids):null
- $('quote').innerHTML='<p>'+ids.length+' paradas · '+models[mode].capacity+' lugares<br>Investimento '+cash(draft?.price||0)+'</p><button onclick="ids.pop();preview()" '+(!ids.length?'disabled':'')+'>Desfazer</button><button class="go" onclick="launch()" '+(ids.length<2||draft.price>state.money?'disabled':'')+'>Criar linha</button>'
+ $('quote').innerHTML='<p>'+ids.length+' paradas · '+(mode?models[mode]:catalog[readyBus().type]).capacity+' lugares<br>Investimento '+cash(draft?.price||0)+'</p><button onclick="ids.pop();preview()" '+(!ids.length?'disabled':'')+'>Desfazer</button><button class="go" onclick="launch()" '+(ids.length<2||draft.price>state.money?'disabled':'')+'>Criar linha</button>'
  redraw()
 }
 function launch(){
  if(!$('fare').reportValidity()||!$('interval').reportValidity()||!+$('fare').value||!+$('interval').value)return
+ if(!mode&&!readyBus())return office()
  start(draft,+$('fare').value,+$('interval').value);save();details(state.lines.length-1)
+ if(!state.lines.at(-1).mode)focusNode(lots[state.company.lot].id)
 }
 function details(j){
  choose(3);selected=j
  const l=state.lines[j]
- panel('Linha '+(j+1),icons[l.mode<2?l.mode:l.mode+3]+'<div id="metrics"></div><button onclick="buy(state.lines[selected]);save();redraw()">Adicionar veículo · '+cash(models[l.mode].price)+'</button><button onclick="focusNode('+l.ids[0]+')">Ver origem</button>')
+ panel('Linha '+(j+1),icons[l.mode<2?l.mode:l.mode+3]+'<div id="metrics"></div><button onclick="if(!state.lines[selected].mode&&!readyBus())office();else{buy(state.lines[selected]);save();redraw()}">'+(l.mode?'Adicionar veículo · '+cash(models[l.mode].price):'Enviar ônibus da garagem')+'</button><button onclick="focusNode('+l.ids[0]+')">Ver origem</button>')
 }
 function focusNode(i){cx=nodes[i].x;cz=nodes[i].z;radius=310}
 const anchors=districts.map((_,i)=>{const group=nodes.filter(p=>p.area===i);return i>=8?group[2]:group[Math.floor(group.length/2)]})
@@ -137,7 +146,7 @@ for(const name of districts){const el=document.createElement('div');el.className
 let moving=[]
 function redraw(){
  overlay.traverse(o=>{if(o.geometry&&o.geometry!==cube)o.geometry.dispose();if(o.material)o.material.dispose()})
- overlay.clear();moving=[];regionalTraffic()
+ overlay.clear();moving=[];regionalTraffic();drawLots();streetLife()
  function obj(geo,color){
   const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,depthTest:false,transparent:true}))
   m.renderOrder=2;overlay.add(m);return m
@@ -162,10 +171,13 @@ function redraw(){
    marker.position.set(p.x,p.y+up,p.z);markings.push(marker)
   }
   for(const v of l.fleet||[]){
-   const body=obj(cube,l.color??(l.mode?0xf6f6ee:0xff862b))
-   body.scale.set(l.mode===4?8:4,3,l.mode?21:10);body.renderOrder=3
-   const glass=obj(cube,0x153549);glass.scale.set(4.1,1.3,l.mode?19:8);glass.renderOrder=4
-   moving.push(()=>{const a=points[v.index],b=points[v.index+v.dir]
+   const body=obj(cube,l.color??(l.mode?0xf6f6ee:catalog[v.type].color))
+   const length=l.mode?21:[7,10,16][catalog[v.type].base??v.type]
+   body.scale.set(l.mode===4?8:4,3,length);body.renderOrder=3
+   const glass=obj(cube,0x153549);glass.scale.set(4.1,1.3,length-2);glass.renderOrder=4
+   moving.push(()=>{
+    const pos=id=>{const p=nodes[id];return new T.Vector3(p.x,p.y+1,p.z)}
+    const a=v.trip?pos(v.trip[v.index]):points[v.index],b=v.trip?pos(v.trip[v.index+1]):points[v.index+v.dir]
     body.position.lerpVectors(a,b,v.t);body.position.y+=1.6;body.lookAt(b)
     glass.position.copy(body.position);glass.position.y+=.35;glass.rotation.copy(body.rotation)
    })
@@ -180,17 +192,20 @@ function hud(){
  $('queue').textContent=state.lines.flatMap(l=>l.queues).reduce((a,b)=>a+Math.floor(b),0)
  if(selected>=0){
   const l=state.lines[selected],q=l.queues.map(Math.floor)
-  $('metrics').innerHTML='<p>'+l.served+' embarques · '+l.fleet.length+' veículos<br>Ocupação por veículo '+l.fleet.map(v=>v.load).join(', ')+' / '+models[l.mode].capacity+'<br>Filas por parada '+q.join(' · ')+'<br>Receita '+cash(l.served*l.fare)+'</p>'+(Math.max(...q)>models[l.mode].capacity?'<em>Fila maior que a capacidade de um veículo</em>':'')
-  $('metrics').nextSibling.disabled=state.money<models[l.mode].price
+  $('metrics').innerHTML='<p>'+l.served+' embarques · '+l.fleet.length+' veículos<br>Ocupação por veículo '+l.fleet.map(v=>v.load+'/'+(l.mode?models[l.mode]:catalog[v.type]).capacity).join(', ')+'<br>Filas por parada '+q.join(' · ')+'<br>Receita '+cash(l.served*l.fare)+'</p>'+(Math.max(...q)>models[l.mode].capacity?'<em>Fila maior que a capacidade de um veículo</em>':'')
+  $('metrics').nextSibling.disabled=l.mode!==0&&state.money<models[l.mode].price
  }
  if(mode===4)$('rates').innerHTML=anchors.map((a,i)=>!a.edges.length?'':'<button onclick="focusNode('+a.id+')">'+districts[i]+' · '+demand(a.id)+'/h</button>').join('')
 }
-choose(-1);hud()
+choose(state.company.lot===null?6:-1);hud()
+if(state.company.lot!==null)office()
 let last=performance.now(),acc=0,refresh=0
 function frame(now){
- if(!paused)acc+=Math.min(1,(now-last)/1000)*parseInt($('speed').value)*.6
+ if(!paused&&!$('office').open)acc+=Math.min(1,(now-last)/1000)*parseInt($('speed').value)*.6
  last=now
+ const parkedBefore=state.company.parked.length
  while(acc>=.02){tick(.02);acc-=.02}
+ if(parkedBefore!==state.company.parked.length)redraw()
  if(now>refresh){hud();refresh=now+300}
  camera.position.set(cx+radius*Math.cos(tilt)*Math.sin(yaw),10+radius*Math.sin(tilt),cz+radius*Math.cos(tilt)*Math.cos(yaw))
  camera.lookAt(cx,10,cz);camera.updateMatrixWorld()
@@ -199,6 +214,6 @@ function frame(now){
   el.style.display=!a.edges.length||radius<380||p.z>1?'none':'block'
   el.style.left=p.x+'px';el.style.top=p.y+'px'
  })
- moving.forEach(fn=>fn());renderer.render(scene,camera);requestAnimationFrame(frame)
+ positionPins();moving.forEach(fn=>fn());renderer.render(scene,camera);requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

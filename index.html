@@ -23,12 +23,19 @@ h3{margin:6px 0 14px}p{color:#c2d8de;line-height:1.55}#info button{margin:3px}in
 #tip{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:#122e39;padding:10px;border-radius:12px;pointer-events:none}
 #tip:empty{display:none}
 @media(max-width:850px){nav{top:80px}header{left:4px;right:4px;justify-content:space-around}header div{padding:0 4px;font-size:12px}header strong{font-size:13px}footer button{min-width:44px;padding:7px;font-size:10px}aside{bottom:108px}#info{bottom:100px;max-height:calc(100dvh - 250px);left:6px;width:min(276px,75vw)}}
+#office{background:#102630;color:white;padding:22px;border:1px solid #44606a;border-radius:20px;width:min(780px,94vw);max-height:85dvh}
+#office::backdrop{background:#07182491;backdrop-filter:blur(4px)}
+#office button{margin:4px}#office article{padding:13px;margin:9px 0;background:#213945;border-radius:12px}
+#office svg{width:90px;height:50px;vertical-align:middle}
+#office small{font-size:13px;margin:6px}
+.pin{position:absolute;transform:translate(-50%,-100%);background:#0c303b;color:#fff;border:2px solid #69efcb;padding:7px;white-space:nowrap;font-size:12px}
+#tools{max-width:96vw;overflow:auto}
 </style>
 <body>
-<div id="tags"></div>
+<dialog id="office"></dialog><div id="sites"></div><div id="tags"></div>
 <header><div><strong>Mov<em>Mundo</em></strong><small>Nova Aurora</small></div><div><small>Saldo</small><b id="money"></b></div><div><small>Habitantes</small><span id="pop">85.000</span></div><div><small>Embarques</small><b id="served"></b></div><div><small>Na fila</small><b id="queue"></b></div></header>
 <nav><b id="clock"></b><button id="pause" title="Pausar ou retomar">Ⅱ</button><select id="speed" aria-label="Velocidade"><option>1×</option><option>2×</option><option>5×</option><option>10×</option><option>20×</option></select><button onclick="save(true)">Salvar</button></nav>
 <aside><button onclick="zoom(.78)">+</button><button onclick="zoom(1.28)">−</button><button title="Girar" onclick="yaw+=.4">↻</button><button title="Centralizar" onclick="resetView()">⌂</button></aside>
 <div id="tip"></div><section id="info"></section><footer id="tools"></footer>
-<script src="three.min.js"></script><script src="city.js"></script><script src="network.js"></script><script src="sim.js"></script><script src="region.js"></script><script src="world.js"></script><script src="app.js"></script>
+<script src="three.min.js"></script><script src="city.js"></script><script src="network.js"></script><script src="depot.js"></script><script src="sim.js"></script><script src="region.js"></script><script src="world.js"></script><script src="office.js"></script><script src="app.js"></script>
 </body></html>

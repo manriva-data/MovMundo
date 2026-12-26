@@ -1,4 +1,44 @@
 const regional=[]
+function streetLife(){
+ const lanes=roads.filter(r=>r.w<10)
+ const units=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),lanes.length*8)
+ units.frustumCulled=false
+ overlay.add(units)
+ const palette=[0xe84635,0x216bbb,0xf4b12b,0x164758,0xfbf5ee,0x714c7e]
+ let n=0
+ function part(x,y,z,w,h,d,color,angle){
+  dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,-angle,0)
+  dummy.updateMatrix();units.setMatrixAt(n,dummy.matrix)
+  units.setColorAt(n++,new T.Color(color))
+ }
+ moving.push(()=>{
+  n=0
+  lanes.forEach(({a,b,w},i)=>{
+   if(Math.abs(a.x-cx)>radius*.95+90||Math.abs(a.z-cz)>radius*.95+90)return
+   const angle=Math.atan2(b.z-a.z,b.x-a.x)
+   for(let j=0;j<3;j++){
+    const pedestrian=j!==0
+    if(pedestrian&&radius>680)continue
+    const t=(state.time*(pedestrian?6:26)/dist(a,b)+i*.732+j*.47)%2
+    const f=1-Math.abs(t-1),offset=(pedestrian?w/2+.52:w*.23)*(t<1?1:-1)
+    const x=a.x+(b.x-a.x)*f-Math.sin(angle)*offset
+    const z=a.z+(b.z-a.z)*f+Math.cos(angle)*offset
+    const y=a.y+(b.y-a.y)*f+.51
+    if(pedestrian){
+     const step=.08*Math.sin(t*140)
+     part(x,y+.39,z,.48,.8,.42,0x253446,angle)
+     part(x,y+1.14+step,z,.6,.83,.65,palette[(i+j)%6],angle)
+     part(x,y+1.78+step,z,.47,.5,.47,i%2?0xc48a62:0x79563e,angle)
+    }else{
+     part(x,y+.52,z,3.6,1,1.47,palette[i%6],angle)
+     part(x,y+1.15,z,2.1,.62,1.36,0x233948,angle)
+    }
+   }
+  })
+  units.count=n;units.instanceMatrix.needsUpdate=true
+  if(units.instanceColor)units.instanceColor.needsUpdate=true
+ })
+}
 function buildRegion(){
  for(const s of services.slice(0,2)){
   for(let i=1;i<s.route.length;i++){
