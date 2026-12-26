@@ -16,7 +16,7 @@ Protótipo jogável para computador. Abra [index.html](index.html) em um navegad
 
 ## Progresso por seção
 
-A contagem inclui o objetivo, os dois roteiros e as instruções finais. Uma seção parcial continua entre as restantes. O [documento mestre](DESIGN.md) detalha o backlog e os critérios de aceite. Veja também o [plano técnico](PROJETO.md).
+A contagem inclui o objetivo, os dois roteiros e as instruções finais. Uma seção parcial continua entre as restantes. O [guia de implantação](GUIA_IMPLANTACAO.md) audita individualmente as 43 seções e detalha as pendências da cidade e do realismo visual. O [documento mestre](DESIGN.md) preserva o escopo e os critérios de aceite. Veja também o [plano técnico](PROJETO.md).
 
 | Nº | Seções parciais | O que já funciona |
 |---|---|---|

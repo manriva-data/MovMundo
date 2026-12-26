@@ -2,6 +2,8 @@
 
 O design e o backlog integral estão em DESIGN.md. Cada item de cada seção continua em escopo. A ordem das sete entregas segue §40, com importação geográfica posterior (§41). Aplicar os vinte critérios e o ensaio de carga de §42 antes de considerar o produto funcional completo.
 
+O [guia de implantação](GUIA_IMPLANTACAO.md) registra a auditoria das 43 seções, as lacunas da cidade e a ordem proposta para as próximas entregas, incluindo o marco visual de maior realismo.
+
 ## Decisões de experiência
 
 Abrir diretamente na cidade 3D em tela inteira. Sobrepor menus compactos e recolhíveis, com desenhos dos veículos e ações contextuais. Usar bairros distintos, lotes orientados pelas vias, avenidas de saída, pontes, relevo contínuo e vegetação além da área urbana. Manter identidade própria. O jogador cuida do transporte e a cidade evolui autonomamente.
