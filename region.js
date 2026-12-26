@@ -62,7 +62,7 @@ function buildRegion(){
    shape(p.x+side*7,y+level,p.z-4,.6,5,.6,0,0xf7f5ef)
   }
   shape(p.x,y+level+5,p.z,18,.8,10,0,[0x2376ad,0xda8425,0xd55239,0x40586b,0x0a948f,0x0a948f][i])
-  if(i===3||i===1){
+  if(i===3){
    for(let k=0;k<3;k++){
     shape(p.x,y+6+k*3,p.z,17,.5,10,0,0xb7c2c3)
     for(let j=-2;j<=2;j++)shape(p.x+j*3,y+6.5+k*3,p.z,2,1.3,4,0,[0xb74e31,0xf8f2e3,0x344454][k])
@@ -83,7 +83,7 @@ function buildRegion(){
   shape(b.x,b.y,b.z,2,6,3,0,0xb7babe)
   line.unshift(b)
  }
- regional.push({line,train:true},{line:metro.slice(16).map(id=>nodes[id]).reverse()})
+ regional.push({line,train:true},{line:[...path(metro.at(-1),lots[7].id,false),lots[7].gate].map(id=>nodes[id])})
 }
 function renderBlock({previous,next,area}){
  function box(x,y,z,w,h,d,angle,color,mat){
@@ -105,6 +105,8 @@ function renderBlock({previous,next,area}){
   street(a,b,5)
   for(const u of [.22,.5,.78])for(const v of [.25,.75]){
    const {x,z}=mix(mix(previous[i-1],previous[i],u),mix(b,a,u),v)
+   if(!fitsBuilding(x,z,11,13,angle,1.5))continue
+   footprints.push({x,z,w:11,d:13,angle})
    const y=height(x,z),h=area===8?5:9
    box(x,y-2,z,8,h+2,10,angle,0xf2ddba)
    box(x,y+h,z,9,.9,11,angle,area===8?0xaa583c:0x75838a)
@@ -138,8 +140,8 @@ function regionalTraffic(){
   cars.instanceMatrix.needsUpdate=true
  })
  for(const {line,train} of regional){
-  const vehicle=new T.Group()
-  for(const [width,h,length,y,color] of [[3,3,train?22:10,1.5,train?0xe74837:0xffbd3b],[3.1,1.2,train?21:9,2,0x203543],[3,.4,train?22:10,3,0xeaecec]]){
+  const vehicle=train?new T.Group():busModel(1)
+  for(const [width,h,length,y,color] of (train?[[3,3,train?22:10,1.5,train?0xe74837:0xffbd3b],[3.1,1.2,train?21:9,2,0x203543],[3,.4,train?22:10,3,0xeaecec]]:[])){
    const mesh=new T.Mesh(cube,new T.MeshLambertMaterial({color}))
    mesh.scale.set(width,h,length);mesh.position.y=y;vehicle.add(mesh)
   }

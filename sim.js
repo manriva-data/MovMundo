@@ -34,14 +34,14 @@ function tick(dt){
  state.money-=wages;state.expense+=wages
  if(Math.floor(state.time/360)>before)growCity()
  if(Math.floor(state.time/60)>Math.floor((state.time-dt)/60)){
-  for(const id of [rail[5],metro[16],...state.company.terminals.map(i=>lots[i].id)]){
-   const targets=state.lines.filter(l=>l.ids.includes(id))
+  for(const id of [rail[5],lots[7].id,...state.company.terminals.map(i=>lots[i].id)]){
+   const targets=state.lines.filter(l=>!l.closing&&l.ids.includes(id))
    for(const l of targets)l.queues[l.ids.indexOf(id)]+=60/targets.length
   }
  }
  for(const l of state.lines){
 
-  l.ids.forEach((id,i)=>l.queues[i]+=dt*demand(id)/60)
+  if(!l.closing)l.ids.forEach((id,i)=>l.queues[i]+=dt*demand(id)/60)
   for(const v of [...l.fleet]){
    const m=l.mode?models[l.mode]:catalog[v.type]
    if(v.trip){reposition(l,v,dt,m);continue}
@@ -68,4 +68,5 @@ function tick(dt){
    }
   }
  }
+ state.lines=state.lines.filter(l=>!l.closing||l.fleet.length)
 }

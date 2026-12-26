@@ -30,9 +30,9 @@ for(const i of [2,6,0,1,5,3,4]){
 }
 const canvas=renderer.domElement
 let cx,cz,yaw,radius,tilt,drag
-function resetView(){cx=-12;cz=5;yaw=.32;radius=1010;tilt=.91}
+function resetView(){cx=inGarage?0:-12;cz=inGarage?0:5;yaw=.32;radius=inGarage?85:1010;tilt=.91}
 resetView()
-function zoom(f){radius=T.MathUtils.clamp(radius*f,52,1780)}
+function zoom(f){radius=T.MathUtils.clamp(radius*f,inGarage?9:24,inGarage?140:1780)}
 function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
@@ -40,7 +40,7 @@ function resize(){
 resize();window.onresize=resize
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onwheel=e=>zoom(Math.exp(e.deltaY*.001))
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cz,yaw,tilt,rotate:e.button===2||e.shiftKey}}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cz,yaw,tilt,rotate:inGarage?!e.shiftKey:e.button===2||e.shiftKey}}
 canvas.onpointermove=e=>{
  if(!drag)return
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
@@ -59,7 +59,9 @@ function project(p,up=0){
 canvas.onpointercancel=()=>drag=null
 canvas.onpointerup=e=>{
  const d=drag;drag=null
- if(!d||d.rotate||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return
+ if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return
+ if(inGarage){garageHit(e);return}
+ if(mode!==0&&mode!==1&&cityHit(e))return
  function nearest(list,up=0){
   let best=Infinity,hit
   for(const p of list){
@@ -85,6 +87,8 @@ function panel(title,body){
  $('info').innerHTML='<button style="float:right" onclick="choose(-1)">×</button><h3>'+title+'</h3>'+body
 }
 function choose(i){
+ if(inGarage){closeOffice();if(i===-1)return}
+ busSelection=null
  mode=i;ids=[];draft=null;selected=-1;$('info').innerHTML=''
  Array.from($('tools').children).forEach((b,k)=>b.classList.toggle('active',[-1,6,0,1,5,3,4][k]===i))
  if(i===6)buildMenu(state.company.lot!==null)
@@ -107,7 +111,7 @@ function neighborhood(i){
  panel(districts[i],'<p>'+descriptions[i]+'</p><p>'+population[i].toLocaleString('pt-BR')+' moradores · '+places.filter(p=>p.area===i).length+' edifícios<br>'+lines.length+' linhas com parada</p><button onclick="focusNode('+anchors[i].id+')">Aproximar</button><button onclick="choose(0)">Criar linha</button>')
 }
 function connections(){
- panel('Conexões','<small>Corredores disponíveis</small>'+services.map((s,i)=>'<button onclick="corridor('+i+')">'+s.name+'</button>').join('')+'<p>Chegadas regionais a cada hora. Até 60 passageiros por terminal.</p>'+stops.map((s,i)=>'<button onclick="visit('+i+')">'+s.name+'</button>').join('')+'<p>Transferências acumuladas · '+(state.transfers||0)+'</p>')
+ panel('Conexões','<button onclick="locateCentral()">Localizar Rodoviária Central</button><small>Corredores disponíveis</small>'+services.map((s,i)=>'<button onclick="corridor('+i+')">'+s.name+'</button>').join('')+'<p>Chegadas regionais a cada hora. Até 60 passageiros por terminal.</p>'+stops.map((s,i)=>'<button onclick="visit('+i+')">'+s.name+'</button>').join('')+'<p>Transferências acumuladas · '+(state.transfers||0)+'</p>')
 }
 function visit(i){
  const s=stops[i]
@@ -138,7 +142,7 @@ function launch(){
 function details(j){
  choose(3);selected=j
  const l=state.lines[j]
- panel('Linha '+(j+1),icons[l.mode<2?l.mode:l.mode+3]+'<div id="metrics"></div><button onclick="if(!state.lines[selected].mode&&!readyBus())office();else{buy(state.lines[selected]);save();redraw()}">'+(l.mode?'Adicionar veículo · '+cash(models[l.mode].price):'Enviar ônibus da garagem')+'</button><button onclick="focusNode('+l.ids[0]+')">Ver origem</button>')
+ panel('Linha '+(j+1),icons[l.mode<2?l.mode:l.mode+3]+'<div id="metrics"></div><button onclick="if(!state.lines[selected].mode&&!readyBus())office();else{buy(state.lines[selected]);save();redraw()}">'+(l.mode?'Adicionar veículo · '+cash(models[l.mode].price):'Enviar ônibus da garagem')+'</button><button onclick="focusNode('+l.ids[0]+')">Ver origem</button><button onclick="deleteLine('+j+')">Excluir linha</button>')
 }
 function focusNode(i){cx=nodes[i].x;cz=nodes[i].z;radius=310}
 const anchors=districts.map((_,i)=>{const group=nodes.filter(p=>p.area===i);return i>=8?group[2]:group[Math.floor(group.length/2)]})
@@ -146,7 +150,7 @@ for(const name of districts){const el=document.createElement('div');el.className
 let moving=[]
 function redraw(){
  overlay.traverse(o=>{if(o.geometry&&o.geometry!==cube)o.geometry.dispose();if(o.material)o.material.dispose()})
- overlay.clear();moving=[];regionalTraffic();drawLots();streetLife()
+ overlay.clear();moving=[];vehicleMeshes=[];regionalTraffic();drawLots();streetLife();stopsVisual()
  function obj(geo,color){
   const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,depthTest:false,transparent:true}))
   m.renderOrder=2;overlay.add(m);return m
@@ -159,7 +163,7 @@ function redraw(){
   const color=l===draft?0xffb42e:[0x00fada,0xff5866,0x925bff,0xffdd33][j%4],up=l.up??(l.mode?7:1)
   const points=l.route.map(id=>{const p=nodes[id];return new T.Vector3(p.x,p.y+up,p.z)})
   const markings=[]
-  moving.push(()=>{for(const m of markings)m.visible=l===draft||mode===3||radius>410})
+  moving.push(()=>{for(const m of markings)m.visible=l===draft||radius>410})
   for(let k=1;k<points.length;k++){
    const a=points[k-1],b=points[k],mesh=obj(cube,color)
    markings.push(mesh)
@@ -171,20 +175,23 @@ function redraw(){
    marker.position.set(p.x,p.y+up,p.z);markings.push(marker)
   }
   for(const v of l.fleet||[]){
-   const body=obj(cube,l.color??(l.mode?0xf6f6ee:catalog[v.type].color))
+   const body=l.mode?obj(cube,l.color??0xf6f6ee):busModel(v.type)
+   if(!l.mode){overlay.add(body);body.userData.action=()=>vehicleInfo(v,l);vehicleMeshes.push(body)}
    const length=l.mode?21:[7,10,16][catalog[v.type].base??v.type]
-   body.scale.set(l.mode===4?8:4,3,length);body.renderOrder=3
-   const glass=obj(cube,0x153549);glass.scale.set(4.1,1.3,length-2);glass.renderOrder=4
+   if(l.mode){body.scale.set(l.mode===4?8:4,3,length);body.renderOrder=3}
+   const glass=l.mode?obj(cube,0x153549):new T.Object3D();glass.scale.set(4.1,1.3,length-2);glass.renderOrder=4
    moving.push(()=>{
     const pos=id=>{const p=nodes[id];return new T.Vector3(p.x,p.y+1,p.z)}
     const a=v.trip?pos(v.trip[v.index]):points[v.index],b=v.trip?pos(v.trip[v.index+1]):points[v.index+v.dir]
-    body.position.lerpVectors(a,b,v.t);body.position.y+=1.6;body.lookAt(b)
+    body.position.lerpVectors(a,b,v.t);body.position.y+=l.mode?1.6:0;body.lookAt(b)
     glass.position.copy(body.position);glass.position.y+=.35;glass.rotation.copy(body.rotation)
    })
   }
  }
 }
 function hud(){
+ updateVehicleInfo()
+ if(selected>=state.lines.length){selected=-1;choose(3)}
  $('pop').textContent=population.reduce((a,b)=>a+b).toLocaleString('pt-BR')
  const t=Math.floor(state.time)
  $('clock').textContent='Dia '+(1+Math.floor(t/1440))+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
@@ -201,19 +208,20 @@ choose(state.company.lot===null?6:-1);hud()
 if(state.company.lot!==null)office()
 let last=performance.now(),acc=0,refresh=0
 function frame(now){
- if(!paused&&!$('office').open)acc+=Math.min(1,(now-last)/1000)*parseInt($('speed').value)*.6
+ if(!paused&&!inGarage)acc+=Math.min(1,(now-last)/1000)*parseInt($('speed').value)*.6
  last=now
- const parkedBefore=state.company.parked.length
+ const parkedBefore=state.company.parked.length,lineCount=state.lines.length
  while(acc>=.02){tick(.02);acc-=.02}
- if(parkedBefore!==state.company.parked.length)redraw()
+ if(parkedBefore!==state.company.parked.length||lineCount!==state.lines.length)redraw()
  if(now>refresh){hud();refresh=now+300}
- camera.position.set(cx+radius*Math.cos(tilt)*Math.sin(yaw),10+radius*Math.sin(tilt),cz+radius*Math.cos(tilt)*Math.cos(yaw))
- camera.lookAt(cx,10,cz);camera.updateMatrixWorld()
+ const targetY=inGarage?1:10
+ camera.position.set(cx+radius*Math.cos(tilt)*Math.sin(yaw),targetY+radius*Math.sin(tilt),cz+radius*Math.cos(tilt)*Math.cos(yaw))
+ camera.lookAt(cx,targetY,cz);camera.updateMatrixWorld()
  anchors.forEach((a,i)=>{
   const p=project(a,30),el=$('tags').children[i]
-  el.style.display=!a.edges.length||radius<380||p.z>1?'none':'block'
+  el.style.display=inGarage||!a.edges.length||radius<380||p.z>1?'none':'block'
   el.style.left=p.x+'px';el.style.top=p.y+'px'
  })
- positionPins();moving.forEach(fn=>fn());renderer.render(scene,camera);requestAnimationFrame(frame)
+ if(!inGarage){positionPins();moving.forEach(fn=>fn())}renderer.render(inGarage?garageScene:scene,camera);requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

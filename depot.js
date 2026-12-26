@@ -13,7 +13,10 @@ const lots=[[-1,7,7],[1,7,8],[-1,3,13],[1,3,4],[-1,6,3],[1,6,13],[-1,2,8],[1,2,9
 function setupCompany(){
  state.company??={lot:null,terminals:[],drivers:0,room:false,parked:[],serial:0}
  const c=state.company
+ if(c.lot===7){c.lot=[0,1,2,3,4,5,6].find(i=>!c.terminals.includes(i))??0}
+ c.terminals=c.terminals.filter(i=>i!==7)
  c.custom??=[]
+ c.facilities??={workshop:false,fuel:false}
  catalog.splice(3,catalog.length-3,...c.custom)
  for(const l of state.lines.filter(l=>!l.mode))for(const v of l.fleet){
   if(v.serial)continue
@@ -28,7 +31,7 @@ function charge(amount){
 }
 function construct(i,terminal){
  const c=state.company
- if(!lots[i]||c.lot===i||c.terminals.includes(i)||(!terminal&&c.lot!==null))return false
+ if(i===7||!lots[i]||c.lot===i||c.terminals.includes(i)||(!terminal&&c.lot!==null))return false
  if(!charge(terminal?5000000:3000000))return false
  if(terminal)c.terminals.push(i)
  else c.lot=i
@@ -51,6 +54,7 @@ function readyBus(){
 }
 function serviceBus(v,key){
  if(!state.company.parked.includes(v)||!['fuel','health'].includes(key))return
+ if(!state.company.facilities[key==='fuel'?'fuel':'workshop'])return
  if(charge(Math.ceil((100-v[key])*(key==='fuel'?12:90))))v[key]=100
 }
 function dispatch(l){

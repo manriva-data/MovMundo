@@ -113,7 +113,12 @@ for(const [a,b,c,d] of blocks){
    for(let k=0;k<5;k++)tree(x+rand()*6-3,z+rand()*6-3)
    continue
   }
-  const w=Math.min(dist(a,b),dist(c,d))/n*.52,D=Math.min(dist(a,d),dist(b,c))/n*.5
+  let w=Math.min(dist(a,b),dist(c,d))/n*.52,initialDepth=Math.min(dist(a,d),dist(b,c))/n*.5
+  let depth=initialDepth
+  while(w>3&&!fitsBuilding(x,z,w+2,depth+2,angle,1.5)){w*=.84;depth*=.84}
+  if(!fitsBuilding(x,z,w+2,depth+2,angle,1.5))continue
+  const D=depth
+  footprints.push({x,z,w:w+2,d:D+2,angle})
   const h=area===1?12+rand()**2*54:area===4?7+rand()*19:area===6?7:3+Math.floor(rand()*(area===3?2:4))*2
   const shop=h<9&&rand()<.21
   const type=area===6?'Galpão industrial':shop?(rand()<.4?'Padaria':'Comércio'):h>24?'Torre comercial':h>9?'Condomínio':'Casa'
@@ -131,7 +136,7 @@ for(const [a,b,c,d] of blocks){
    shape(x,y+h+1,z,1,3,1,angle,0x51616c)
    shape(x,y+h+4,z,.2,6,.2,angle,0xb45c52)
   }
-  if(area===6&&rand()<.3)shape(x+2,y+7,z,2,12,2,0,0xab6045)
+  if(area===6&&rand()<.3)shape(x,y+7,z,2,12,2,0,0xab6045)
  }
  if(reserve){
   batches.forEach((b,i)=>b.length=sizes[i]);places.length=placeCount

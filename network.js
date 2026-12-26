@@ -4,7 +4,7 @@ const crossing=j=>[...Array.from({length:11},(_,i)=>grid[[-1,10-i,j]]),
 const metro=crossing(5),tram=crossing(11)
 const stops=[
  {id:rail[5],name:'Aurora Central',uses:'Trem regional · Trem urbano · Metrô · Ônibus'},
- {id:metro[16],name:'Rodoviária Leste',uses:'Ônibus intermunicipal · Metrô · Ônibus'},
+ {id:metro[16],name:'Rodoviária Central',uses:'Ônibus intermunicipal · Metrô · Ônibus'},
  {id:rail[11],name:'Estação Esperança',uses:'Trem urbano · Bonde elétrico'},
  {id:tram[16],name:'Garagem Sul',uses:'Estacionamento de carros · Bonde elétrico'},
  {id:metro[10],name:'Cais do Centro',uses:'Balsa · Metrô'},
@@ -67,7 +67,7 @@ function growCity(){
 }
 function transfer(line,id,count){
  if(!count)return
- const other=state.lines.find(l=>l!==line&&l.mode!==line.mode&&l.ids.some(n=>hub(n)===hub(id)))
+ const other=state.lines.find(l=>!l.closing&&l!==line&&l.mode!==line.mode&&l.ids.some(n=>hub(n)===hub(id)))
  if(!other)return
  const amount=Math.floor(count*.25)
  other.queues[other.ids.findIndex(n=>hub(n)===hub(id))]+=amount

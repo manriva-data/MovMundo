@@ -1,7 +1,7 @@
 const fs=require('node:fs')
 const vm=require('node:vm')
 const assert=require('node:assert/strict')
-const code=['city.js','network.js','depot.js','sim.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')
+const code=['city.js','network.js','depot.js','geometry.js','sim.js','interactions.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n')
 vm.runInNewContext(code+`
 assert.equal(population.reduce((a,b)=>a+b),85000)
 for(const n of nodes.filter(n=>n.edges.length))assert.equal(path(0,n.id,0).at(-1),n.id)
@@ -46,9 +46,19 @@ bus.recall=true
 run(60)
 assert.ok(state.company.parked.includes(bus))
 assert.ok(bus.fuel<100&&bus.health<100)
-serviceBus(bus,'fuel');serviceBus(bus,'health')
+state.company.facilities={workshop:true,fuel:true}
+serviceBus(bus,'fuel');state.company.facilities={workshop:true,fuel:true}
+serviceBus(bus,'health')
 assert.equal(bus.health+bus.fuel,200)
 assert.ok(construct(1,true))
+const remaining=state.lines[0]
+const waitingBefore=remaining.queues.reduce((a,b)=>a+b,0)
+removeLine(0)
+assert.ok(remaining.closing)
+assert.ok(state.unserved>=Math.floor(waitingBefore)-2)
+for(let i=0;i<10000;i++)tick(.02)
+assert.equal(state.lines.length,0)
+assert.equal(activeBuses().length,0)
 state=campaign()
 setupCompany()
 for(let i=0;i<16;i++)growCity()
