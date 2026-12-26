@@ -1,4 +1,5 @@
 .qa/
 *.png
 *.zip
+*.bundle
 .env*

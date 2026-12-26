@@ -1,6 +1,7 @@
 const $=id=>document.getElementById(id),cash=n=>'$ '+Math.round(n).toLocaleString('pt-BR')
 let state=campaign(),paused=false,mode=-1,ids=[],draft,selected=-1,timer
 try{const old=JSON.parse(localStorage.getItem('mov1'));if(old?.version===1)state=old}catch{}
+expand()
 function toast(s){$('tip').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('tip').textContent='',2800)}
 function save(show=false){
  try{localStorage.setItem('mov1',JSON.stringify(state));if(show)toast('Partida salva neste navegador')}
@@ -16,9 +17,11 @@ const icons=[
  '<path stroke="currentColor" stroke-width="5" fill="none" d="M10 31H43Q58 31 52 18T25 9"/><g fill="#ffbd55"><circle cx="10" cy="31" r="7"/><circle cx="25" cy="9" r="7"/></g>',
  '<path stroke="currentColor" stroke-width="8" d="M16 36V23M32 36V6M48 36V15"/>'
 ].map((s,i)=>'<svg viewBox="0 0 64 44">'+s+(i<2?'<g stroke="#182832" stroke-width="4" fill="white"><circle cx="15" cy="30" r="4"/><circle cx="47" cy="30" r="4"/></g>':'')+'</svg>')
-for(const i of [2,0,1,3,4]){
+icons.push(icons[1].replace('#e65146','#3486ff'),icons[0].replace('#ffba48','#df6550').replace('<path','<path d="M18 7L28 1L40 7" fill="none" stroke="white"/><path'),'<svg viewBox="0 0 64 44"><path fill="#34cabb" d="M2 23H62L51 35H13Z"/><path fill="white" d="M13 21L19 9H45L52 21Z"/><path stroke="#163648" stroke-width="6" d="M21 16H44"/><path stroke="white" stroke-width="2" d="M4 40H60"/></svg>')
+icons.push('<svg viewBox="0 0 64 44"><path stroke="currentColor" fill="none" stroke-width="4" d="M6 12H54L45 3M58 31H10L19 40"/><circle cx="12" cy="12" r="6" fill="#62e5c5"/><circle cx="52" cy="31" r="6" fill="#ffba48"/></svg>')
+for(const i of [2,0,1,5,3,4]){
  const b=document.createElement('button')
- b.innerHTML=icons[i]+['Ônibus','Trem','Explorar','Linhas','Demanda'][i]
+ b.innerHTML=icons[i===5?8:i]+['Ônibus','Trem','Explorar','Linhas','Demanda','Conexões'][i]
  b.onclick=()=>choose(i===2||i===mode?-1:i)
  $('tools').append(b)
 }
@@ -63,14 +66,14 @@ canvas.onpointerup=e=>{
   return best<65?hit:null
  }
  if(mode===0||mode===1){
-  const p=nearest(mode?rail.map(i=>nodes[i]):nodes,mode?6:1)
+  const p=nearest(mode?rail.map(i=>nodes[i]):nodes.filter(n=>n.edges.length),mode?6:1)
   if(!p)return toast(mode?'Selecione um ponto na ferrovia':'Clique perto de um cruzamento')
   if(ids.includes(p.id))return toast('Parada já selecionada')
   if(mode&&ids.length>1&&(p.z-nodes[ids.at(-1)].z)*(nodes[ids.at(-1)].z-nodes[ids[0]].z)<0)return toast('Continue no mesmo sentido')
   ids.push(p.id);preview()
  }else{
   const p=nearest(places)
-  if(p){choose(-1);panel(p.type,'<p>'+districts[p.area]+' · '+population[p.area].toLocaleString('pt-BR')+' habitantes no bairro</p><button onclick="choose(0)">Criar linha de ônibus</button>')}
+  if(p){choose(-1);panel(p.type,'<p>'+districts[p.area]+' · '+population[p.area].toLocaleString('pt-BR')+' habitantes no bairro</p><button onclick="neighborhood('+p.area+')">Conhecer bairro</button><button onclick="choose(0)">Criar linha de ônibus</button>')}
  }
 }
 const overlay=new T.Group()
@@ -80,14 +83,39 @@ function panel(title,body){
 }
 function choose(i){
  mode=i;ids=[];draft=null;selected=-1;$('info').innerHTML=''
- Array.from($('tools').children).forEach((b,k)=>b.classList.toggle('active',[-1,0,1,3,4][k]===i))
+ Array.from($('tools').children).forEach((b,k)=>b.classList.toggle('active',[-1,0,1,5,3,4][k]===i))
  if(i===0||i===1){
   panel(models[i].name,icons[i]+'<p>'+(i?'Clique nos pontos da ferrovia elevada.':'Clique nos cruzamentos para definir as paradas.')+' Selecione pelo menos duas.</p><label>Tarifa ($)<input id="fare" type="number" min="1" max="30" value="4"></label><label>Pausa final (min)<input id="interval" type="number" min="1" max="60" value="2"></label><div id="quote"></div>')
   preview()
+ }else if(i===5){
+  connections()
  }else if(i===3){
   panel('Minhas linhas',state.lines.map((l,j)=>'<button onclick="details('+j+')">'+(j+1)+' · '+models[l.mode].name+' · '+l.ids.length+' paradas</button>').join('')||'<p>Crie sua primeira linha com a ferramenta Ônibus ou Trem.</p>')
  }else if(i===4)panel('Demanda por hora','<p>Estimativa por parada em cada bairro. Selecione um bairro para aproximar.</p><div id="rates"></div>')
  redraw()
+}
+function neighborhood(i){
+ const descriptions=['Zona residencial mais populosa, próxima à entrada dos trens regionais.','Torres de escritórios, comércio e integração ferroviária na Aurora Central.','Casas e comércio de bairro junto ao terminal oeste do metrô.','Casas compactas e ruas estreitas ao sul da ferrovia.','Edifícios residenciais e rodoviária intermunicipal.','Área residencial ligada ao centro pela ponte sul.','Galpões e fábricas na saída leste da cidade.','Parques, bosques e residências de baixa densidade.','Expansão residencial de casas na margem oeste.','Novos condomínios na margem leste.']
+ const lines=state.lines.filter(l=>l.ids.some(id=>nodes[id].area===i))
+ panel(districts[i],'<p>'+descriptions[i]+'</p><p>'+population[i].toLocaleString('pt-BR')+' moradores · '+places.filter(p=>p.area===i).length+' edifícios<br>'+lines.length+' linhas com parada</p><button onclick="focusNode('+anchors[i].id+')">Aproximar</button><button onclick="choose(0)">Criar linha</button>')
+}
+function connections(){
+ panel('Conexões','<small>Corredores disponíveis</small>'+services.map((s,i)=>'<button onclick="corridor('+i+')">'+s.name+'</button>').join('')+'<p>Chegadas regionais a cada hora. Até 60 passageiros por terminal.</p>'+stops.map((s,i)=>'<button onclick="visit('+i+')">'+s.name+'</button>').join('')+'<p>Transferências acumuladas · '+(state.transfers||0)+'</p>')
+}
+function visit(i){
+ const s=stops[i]
+ focusNode(s.id);radius=165
+ panel(s.name,'<p>'+s.uses+'</p><p>Linhas locais · '+(state.lines.map((l,k)=>l.ids.some(id=>hub(id)===s.id)?k+1:null).filter(Boolean).join(', ')||'nenhuma')+'</p><button onclick="connections()">Voltar</button>')
+}
+function corridor(i){
+ const s=services[i]
+ draft={...s,mode:i+2}
+ resetView();redraw()
+ panel(s.name,icons[i+5]+'<p>'+['Oeste até Leste via Aurora Central e Rodoviária','Nova Esperança até a margem leste via Garagem Sul','Cais do Centro até Cais das Águas pelo rio'][i]+'</p><p>'+s.ids.length+' paradas · '+s.capacity+' lugares<br>Tarifa $ 4 · '+cash(s.price)+'</p><button onclick="choose(5)">Voltar</button><button class="go" onclick="activate()" '+(s.price>state.money||state.lines.some(l=>l.mode===i+2)?'disabled':'')+'>Ativar linha</button>')
+}
+function activate(){
+ if(!draft||state.money<draft.price)return
+ start(draft,4,2);save();details(state.lines.length-1)
 }
 function preview(){
  draft=ids.length?plan(mode,ids):null
@@ -101,15 +129,15 @@ function launch(){
 function details(j){
  choose(3);selected=j
  const l=state.lines[j]
- panel('Linha '+(j+1),icons[l.mode]+'<div id="metrics"></div><button onclick="buy(state.lines[selected]);save();redraw()">Adicionar veículo · '+cash(models[l.mode].price)+'</button><button onclick="focusNode('+l.ids[0]+')">Ver origem</button>')
+ panel('Linha '+(j+1),icons[l.mode<2?l.mode:l.mode+3]+'<div id="metrics"></div><button onclick="buy(state.lines[selected]);save();redraw()">Adicionar veículo · '+cash(models[l.mode].price)+'</button><button onclick="focusNode('+l.ids[0]+')">Ver origem</button>')
 }
 function focusNode(i){cx=nodes[i].x;cz=nodes[i].z;radius=310}
-const anchors=districts.map((_,i)=>{const group=nodes.filter(p=>p.area===i);return group[Math.floor(group.length/2)]})
+const anchors=districts.map((_,i)=>{const group=nodes.filter(p=>p.area===i);return i>=8?group[2]:group[Math.floor(group.length/2)]})
 for(const name of districts){const el=document.createElement('div');el.className='tag';el.textContent=name;$('tags').append(el)}
 let moving=[]
 function redraw(){
  overlay.traverse(o=>{if(o.geometry&&o.geometry!==cube)o.geometry.dispose();if(o.material)o.material.dispose()})
- overlay.clear();moving=[]
+ overlay.clear();moving=[];regionalTraffic()
  function obj(geo,color){
   const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,depthTest:false,transparent:true}))
   m.renderOrder=2;overlay.add(m);return m
@@ -119,19 +147,23 @@ function redraw(){
  }
  for(const [j,l] of [...state.lines,draft].entries()){
   if(!l)continue
-  const color=l===draft?0xffb42e:[0x00fada,0xff5866,0x925bff,0xffdd33][j%4],up=l.mode?7:1
+  const color=l===draft?0xffb42e:[0x00fada,0xff5866,0x925bff,0xffdd33][j%4],up=l.up??(l.mode?7:1)
   const points=l.route.map(id=>{const p=nodes[id];return new T.Vector3(p.x,p.y+up,p.z)})
+  const markings=[]
+  moving.push(()=>{for(const m of markings)m.visible=l===draft||mode===3||radius>410})
   for(let k=1;k<points.length;k++){
    const a=points[k-1],b=points[k],mesh=obj(cube,color)
+   markings.push(mesh)
    mesh.scale.set(2.6,.6,a.distanceTo(b));mesh.position.lerpVectors(a,b,.5);mesh.lookAt(b);mesh.renderOrder=1
   }
   for(const id of l.ids){
    const p=nodes[id]
-   obj(new T.SphereGeometry(4,10,8),0xffffff).position.set(p.x,p.y+up,p.z)
+   const marker=obj(new T.SphereGeometry(4,10,8),0xffffff)
+   marker.position.set(p.x,p.y+up,p.z);markings.push(marker)
   }
   for(const v of l.fleet||[]){
-   const body=obj(cube,l.mode?0xf6f6ee:0xff862b)
-   body.scale.set(4,3,l.mode?21:10);body.renderOrder=3
+   const body=obj(cube,l.color??(l.mode?0xf6f6ee:0xff862b))
+   body.scale.set(l.mode===4?8:4,3,l.mode?21:10);body.renderOrder=3
    const glass=obj(cube,0x153549);glass.scale.set(4.1,1.3,l.mode?19:8);glass.renderOrder=4
    moving.push(()=>{const a=points[v.index],b=points[v.index+v.dir]
     body.position.lerpVectors(a,b,v.t);body.position.y+=1.6;body.lookAt(b)
@@ -141,6 +173,7 @@ function redraw(){
  }
 }
 function hud(){
+ $('pop').textContent=population.reduce((a,b)=>a+b).toLocaleString('pt-BR')
  const t=Math.floor(state.time)
  $('clock').textContent='Dia '+(1+Math.floor(t/1440))+' · '+String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
  $('money').textContent=cash(state.money);$('served').textContent=state.served
@@ -150,7 +183,7 @@ function hud(){
   $('metrics').innerHTML='<p>'+l.served+' embarques · '+l.fleet.length+' veículos<br>Ocupação por veículo '+l.fleet.map(v=>v.load).join(', ')+' / '+models[l.mode].capacity+'<br>Filas por parada '+q.join(' · ')+'<br>Receita '+cash(l.served*l.fare)+'</p>'+(Math.max(...q)>models[l.mode].capacity?'<em>Fila maior que a capacidade de um veículo</em>':'')
   $('metrics').nextSibling.disabled=state.money<models[l.mode].price
  }
- if(mode===4)$('rates').innerHTML=anchors.map((a,i)=>'<button onclick="focusNode('+a.id+')">'+districts[i]+' · '+demand(a.id)+'/h</button>').join('')
+ if(mode===4)$('rates').innerHTML=anchors.map((a,i)=>!a.edges.length?'':'<button onclick="focusNode('+a.id+')">'+districts[i]+' · '+demand(a.id)+'/h</button>').join('')
 }
 choose(-1);hud()
 let last=performance.now(),acc=0,refresh=0
@@ -163,7 +196,7 @@ function frame(now){
  camera.lookAt(cx,10,cz);camera.updateMatrixWorld()
  anchors.forEach((a,i)=>{
   const p=project(a,30),el=$('tags').children[i]
-  el.style.display=radius<380||p.z>1?'none':'block'
+  el.style.display=!a.edges.length||radius<380||p.z>1?'none':'block'
   el.style.left=p.x+'px';el.style.top=p.y+'px'
  })
  moving.forEach(fn=>fn());renderer.render(scene,camera);requestAnimationFrame(frame)

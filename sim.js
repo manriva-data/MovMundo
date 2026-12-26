@@ -1,6 +1,6 @@
 const models=[
  {name:'Ônibus',price:600000,stop:10000,capacity:80,speed:45,cost:4},
- {name:'Trem',price:10000000,stop:1500000,capacity:420,speed:95,cost:24}
+ {name:'Trem',price:10000000,stop:1500000,capacity:420,speed:95,cost:24},...services.map(s=>({...s,stop:0}))
 ]
 function campaign(){return {version:1,time:420,money:35000000,lines:[],revenue:0,expense:0,served:0}}
 function plan(mode,ids){
@@ -27,7 +27,15 @@ function demand(id){
  return Math.round(population[nodes[id].area]/24*(h<5?.12:h<9||h>=16&&h<19?1:.45))
 }
 function tick(dt){
+ const before=Math.floor(state.time/360)
  state.time+=dt
+ if(Math.floor(state.time/360)>before)growCity()
+ if(Math.floor(state.time/60)>Math.floor((state.time-dt)/60)){
+  for(const id of [rail[5],metro[16]]){
+   const targets=state.lines.filter(l=>l.ids.includes(id))
+   for(const l of targets)l.queues[l.ids.indexOf(id)]+=60/targets.length
+  }
+ }
  for(const l of state.lines){
   const m=models[l.mode]
   l.ids.forEach((id,i)=>l.queues[i]+=dt*demand(id)/60)
@@ -38,7 +46,7 @@ function tick(dt){
     const k=l.ids.indexOf(l.route[v.index])
     if(k>=0){
      const out=k===0||k===l.ids.length-1?v.load:Math.floor(v.load*.4)
-     v.load-=out
+     v.load-=out;transfer(l,l.route[v.index],out)
      const n=Math.min(Math.floor(l.queues[k]),m.capacity-v.load)
      v.load+=n;l.queues[k]-=n
      state.served+=n;l.served+=n;state.money+=n*l.fare;state.revenue+=n*l.fare

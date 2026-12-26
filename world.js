@@ -2,7 +2,7 @@ const T=THREE,scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,1,5000)
 const renderer=new T.WebGLRenderer({antialias:true})
 document.body.prepend(renderer.domElement)
 scene.background=new T.Color(0xc9e4ea)
-scene.fog=new T.FogExp2(0xd5e8e6,.00061)
+scene.fog=new T.FogExp2(0xd5e8e6,.00044)
 const sun=new T.DirectionalLight(0xfff1d9,2.2)
 sun.position.set(-360,680,300)
 scene.add(new T.HemisphereLight(0xf2faff,0xd3c5bb,1.85),sun)
@@ -28,12 +28,12 @@ for(let j=-2200;j<2200;j+=10){
  for(let i=-2300;i<2300;){
   const step=i< -700||i>=700?80:10
   const a=point(i,j),b=point(i+step,j),c=point(i+step,j+10),d=point(i,j+10)
-  const shade=.97+.04*Math.sin(i/42)*Math.cos(j/30)
-  quad(a,b,c,d,new T.Color(Math.abs(i+5)<21?0x44a8b4:Math.abs(i+5)<31?0xd3cc99:a.y>100?0x769575:0x9dbd76).multiplyScalar(shade))
+  const shade=.91+.08*Math.sin(i/42)*Math.cos(j/30)+.03*Math.cos(j*i)
+  quad(a,b,c,d,new T.Color(Math.abs(i+5)<21?0x208da0:Math.abs(i+5)<31?0xc7bd96:a.y>100?0x66876b:0x88af69).multiplyScalar(shade))
   i+=step
  }
 }
-const batches=[[],[],[],[]],dummy=new T.Object3D()
+const batches=[[],[],[],[],[]],dummy=new T.Object3D()
 function shape(x,y,z,w,h,d,angle,color,kind=0){
  dummy.position.set(x,y+h/2,z)
  dummy.scale.set(w,h,d)
@@ -48,7 +48,14 @@ function strip(a,b,width,color,dy=0,offset=0){
 }
 function road(a,b,w){
  strip(a,b,w+2,0xc7c8b9,.39)
- strip(a,b,w,w>8?0x58636a:0x757e80,.47)
+ strip(a,b,w,w>8?0x3e4952:0x60696d,.47)
+ if(w>8){
+  const angle=Math.atan2(b.z-a.z,b.x-a.x)
+  for(let k=-4;k<=4;k++){
+   const p=mix(a,b,.17)
+   shape(p.x-k*Math.sin(angle),a.y+(b.y-a.y)*.17+.56,p.z+k*Math.cos(angle),1.6,.04,.45,angle,0xf4f1dc)
+  }
+ }
  if(w>=6){
   strip(a,b,.24,0xffe6a1,.53)
   if(w>8)for(let i=0;i<10;i+=2){
@@ -86,7 +93,7 @@ function tree(x,z){
 }
 for(let i=0;i<11500;i++){
  const x=rand()*2400-1200,z=rand()*2000-1000
- if((Math.abs(x-river(z))>620||Math.abs(z)>460)&&Math.abs(x-river(z))>33)tree(x,z)
+ if((Math.abs(x-river(z))>620||z< -460||z>690)&&Math.abs(x-river(z))>33)tree(x,z)
 }
 const places=[]
 for(const [a,b,c,d] of blocks){
@@ -110,17 +117,22 @@ for(const [a,b,c,d] of blocks){
   const type=area===6?'Galpão industrial':shop?(rand()<.4?'Padaria':'Comércio'):h>24?'Torre comercial':h>9?'Condomínio':'Casa'
   places.push({x,z,y:y+h,type,area})
   const color=[0xe8dfc8,0xe3c7a3,0xf5efe4,0xc3d5db,0xf3d5b7][Math.floor(rand()*5)]
-  shape(x,y-2,z,w,h+2,D,angle,h>24?0x87acbc:color)
+  shape(x,y-2,z,w,h+2,D,angle,h>24?0x6797ad:color,4)
   if(h<9&&!shop&&area!==6){
    shape(x,y+h,z,w*.78,3,D*.78,angle+Math.PI/4,rand()<.65?0xbd6244:0x657884,3)
   }else{
    shape(x,y+h,z,w*1.05,.6,D*1.05,angle,area===6?0x7898ab:0xe5e6df)
    shape(x,y+h+.6,z,w*.42,1.3,D*.5,angle,0xa5b1b6)
   }
-  for(let k=2;k<h;k+=3.5)shape(x,y+k,z,w+.1,shop?1.25:1.05,D+.1,angle,shop?(type==='Padaria'?0xffad36:0xd7463a):0x486379)
+  if(shop)shape(x,y+2,z,w+1,.75,D+1,angle,type==='Padaria'?0xffad36:0xd7463a)
+  if(h>30){
+   shape(x,y+h+1,z,1,3,1,angle,0x51616c)
+   shape(x,y+h+4,z,.2,6,.2,angle,0xb45c52)
+  }
   if(area===6&&rand()<.3)shape(x+2,y+7,z,2,12,2,0,0xab6045)
  }
 }
+buildRegion()
 const surface=new T.BufferGeometry()
 surface.setAttribute('position',new T.Float32BufferAttribute(coords,3))
 surface.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -130,8 +142,25 @@ land.receiveShadow=true
 scene.add(land)
 coords.length=colors.length=0
 const cube=new T.BoxGeometry()
-;[cube,new T.ConeGeometry(1,1,7),new T.DodecahedronGeometry(1),new T.ConeGeometry(1,1,4)].forEach((geometry,i)=>{
- const batch=batches[i],mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),batch.length)
+const facade=new T.MeshLambertMaterial()
+facade.onBeforeCompile=shader=>{
+ shader.vertexShader='varying vec3 building;varying vec3 sizeB;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+ #include <begin_vertex>
+ sizeB=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+ building=(position+.5)*sizeB;`)
+ shader.fragmentShader='varying vec3 building;varying vec3 sizeB;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ #include <color_fragment>
+ float u=building.x+building.z;
+ vec2 pane=fract(vec2(u/2.4,(building.y-2.)/3.3));
+ float mask=step(.17,pane.x)*step(pane.x,.82)*step(.27,pane.y)*step(pane.y,.85);
+ if(building.y>2. && building.y<sizeB.y-.12){
+  diffuseColor.rgb*=.73+.27*smoothstep(2.,10.,building.y);
+  float reflection=.65+.35*sin(floor(u/2.4)*37.+floor(building.y/3.3)*13.);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.068,.15,.21)*reflection,mask);
+ }`)
+}
+;[cube,new T.ConeGeometry(1,1,7),new T.DodecahedronGeometry(1),new T.ConeGeometry(1,1,4),cube].forEach((geometry,i)=>{
+ const batch=batches[i],mesh=new T.InstancedMesh(geometry,i===4?facade:new T.MeshLambertMaterial(),batch.length)
  batch.forEach(([matrix,color],j)=>{mesh.setMatrixAt(j,matrix);mesh.setColorAt(j,new T.Color(color))})
  mesh.castShadow=mesh.receiveShadow=true
  scene.add(mesh)
