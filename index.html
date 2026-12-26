@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MovMundo • Nova Aurora</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;font:14px system-ui;color:white;background:#18313c}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,aside,nav,#info{position:absolute;background:#102630f5;box-shadow:0 5px 20px #001c2840;border:1px solid #ffffff26;border-radius:17px;padding:7px;display:flex;align-items:center;gap:5px}
+header{top:14px;left:14px}strong{font-size:17px;letter-spacing:-.6px}em{font-style:normal;color:#62efc6}
+header div{padding:0 13px;border-right:1px solid #ffffff22}small{display:block;color:#afc8cf;font-size:11px;font-weight:500}
+button,select,input{background:#ffffff10;color:inherit;border:0;border-radius:11px;font:600 14px system-ui;padding:11px;cursor:pointer}
+option{color:#132935}button:hover,button.active,.go{background:#61e6bf;color:#102630}
+button:disabled{opacity:.45;cursor:default}
+nav{right:14px;top:14px}footer{bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap}
+footer button{display:grid;place-items:center;gap:4px;font-size:12px;min-width:68px}
+svg{height:24px;width:32px}
+aside{bottom:18px;right:14px;flex-direction:column}aside button{width:40px;font-size:19px;padding:7px}
+#info{bottom:112px;left:16px;display:block;width:282px;padding:17px;max-height:calc(100dvh - 210px);overflow:auto}
+#info:empty{display:none}#info svg{width:135px;height:70px;display:block;margin:auto}
+h3{margin:6px 0 14px}p{color:#c2d8de;line-height:1.55}#info button{margin:3px}input{width:74px}label{display:inline-grid;gap:5px;margin:0 10px 12px 0}
+.tag{position:absolute;transform:translate(-50%,-50%);text-shadow:0 1px 4px #122e32,0 0 6px #122e32;font-size:15px;font-weight:750;pointer-events:none;white-space:nowrap}
+#tip{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);background:#122e39;padding:10px;border-radius:12px;pointer-events:none}
+#tip:empty{display:none}
+@media(max-width:850px){nav{top:80px}header{left:4px;right:4px;justify-content:space-around}header div{padding:0 4px;font-size:12px}header strong{font-size:13px}footer button{min-width:44px;padding:7px;font-size:10px}aside{bottom:108px}#info{bottom:100px;max-height:calc(100dvh - 250px);left:6px;width:min(276px,75vw)}}
+</style>
+<body>
+<div id="tags"></div>
+<header><div><strong>Mov<em>Mundo</em></strong><small>Nova Aurora</small></div><div><small>Saldo</small><b id="money"></b></div><div><small>Habitantes</small>85.000</div><div><small>Embarques</small><b id="served"></b></div><div><small>Na fila</small><b id="queue"></b></div></header>
+<nav><b id="clock"></b><button id="pause" title="Pausar ou retomar">Ⅱ</button><select id="speed" aria-label="Velocidade"><option>1×</option><option>2×</option><option>5×</option><option>10×</option><option>20×</option></select><button onclick="save(true)">Salvar</button></nav>
+<aside><button onclick="zoom(.78)">+</button><button onclick="zoom(1.28)">−</button><button title="Girar" onclick="yaw+=.4">↻</button><button title="Centralizar" onclick="resetView()">⌂</button></aside>
+<div id="tip"></div><section id="info"></section><footer id="tools"></footer>
+<script src="three.min.js"></script><script src="city.js"></script><script src="sim.js"></script><script src="world.js"></script><script src="app.js"></script>
+</body></html>
